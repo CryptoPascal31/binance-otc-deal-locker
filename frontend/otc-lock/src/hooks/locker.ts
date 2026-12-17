@@ -1,9 +1,8 @@
 import Decimal from 'decimal.js';
-import { useLocalPact, useLocalPactImmutable } from './local-pact';
 import { Pact } from '@kadena/client';
 import { gen_nonce, to_decimal, to_int, to_pact_decimal, to_pact_int } from '@/lib/pact_utils';
 import { VIRTUAL_KEYPAIR } from '@/lib/virtual_signer';
-import { CHAIN, NETWORK } from '@/lib/constants';
+import { useLocalPact, useLocalPactImmutable, usePactContext } from 'use-pact';
 
 export type GasConfig = {
     payer: string;
@@ -29,8 +28,7 @@ const to_state = (data: Record<string, any>): LockState => ({total: to_decimal(d
 export function useGasConfig() : undefined | GasConfig
 {
   const module = `${import.meta.env.VITE_NAMESPACE}.gas-station`
-  const {data} = useLocalPactImmutable(`{"code":${module}.CODE, "payer":${module}.GAS_ACCOUNT, "price":${module}.GAS_PRICE, "limit":${module}.GAS_LIMIT}`,
-                                         NETWORK, CHAIN)
+  const {data} = useLocalPactImmutable(`{"code":${module}.CODE, "payer":${module}.GAS_ACCOUNT, "price":${module}.GAS_PRICE, "limit":${module}.GAS_LIMIT}`)
 
   const gasData = data as Record<string, any> | undefined
 
@@ -40,7 +38,7 @@ export function useGasConfig() : undefined | GasConfig
 export function useGlobalState()
 {
   const module = `${import.meta.env.VITE_NAMESPACE}.otc-deal-locker`
-  const {data, mutate} = useLocalPact(`(${module}.global-state)`, NETWORK, CHAIN, {revalidateIfStale: false, refreshInterval:15_000})
+  const {data, mutate} = useLocalPact(`(${module}.global-state)`, {revalidateIfStale: false, refreshInterval:15_000})
 
   return {data: data && to_state(data as Record<string, any>), mutate}
 }
@@ -48,7 +46,7 @@ export function useGlobalState()
 export function useAccountState(account:string | undefined | null )
 {
   const module = `${import.meta.env.VITE_NAMESPACE}.otc-deal-locker`
-  const {data, mutate} = useLocalPact( account ? `(${module}.account-state "${account}")` : null, NETWORK, CHAIN, {revalidateIfStale: false, refreshInterval:15_000})
+  const {data, mutate} = useLocalPact( account ? `(${module}.account-state "${account}")` : null, {revalidateIfStale: false, refreshInterval:15_000})
 
   return {data: data && to_state(data as Record<string, any>), mutate}
 }
@@ -57,12 +55,13 @@ export function useAccountState(account:string | undefined | null )
 export function useUnlockTxBuilder()
 {
   const gasConfig = useGasConfig()
+  const {network, defaultChain} = usePactContext();
   if(!gasConfig)
     return null;
 
   return (account:string) => Pact.builder.execution(gasConfig.code)
-                                         .setMeta({chainId:CHAIN, gasLimit:gasConfig.limit, gasPrice:gasConfig.price.toNumber(), senderAccount:gasConfig.payer})
-                                         .setNetworkId(NETWORK)
+                                         .setMeta({chainId:defaultChain, gasLimit:gasConfig.limit, gasPrice:gasConfig.price.toNumber(), senderAccount:gasConfig.payer})
+                                         .setNetworkId(network)
                                          .addData("account",account)
                                          .addSigner(VIRTUAL_KEYPAIR.publicKey, (signFor) => [signFor(gasConfig.cap, account, to_pact_int(gasConfig.limit), to_pact_decimal(gasConfig.price))])
                                          .setNonce(gen_nonce)

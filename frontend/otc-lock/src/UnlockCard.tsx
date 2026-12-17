@@ -17,7 +17,6 @@ import { useAccountState, useGlobalState, useUnlockTxBuilder } from "./hooks/loc
 import useLocalStorage from "use-local-storage";
 import { useState } from "react"
 import { VIRTUAL_SIGNER } from "./lib/virtual_signer"
-import { statusChecked, submit } from "./hooks/local-pact"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "./components/ui/alert"
 import { Spinner } from "./components/ui/spinner"
 import { AlertCircleIcon, ExternalLink, X } from "lucide-react"
@@ -27,6 +26,7 @@ import { Separator } from "./components/ui/separator"
 import {useTimeout} from 'react-use-timeout';
 import { EXPLORER } from "./lib/constants"
 import { is_blacklisted } from "./lib/blacklist"
+import { useGetStatus, useSubmit } from "./hooks/tx_hooks"
 
 
 const ExplorerLink= ({txHash} : {txHash:string | null}) => txHash ? <a target="_blank" href={`${EXPLORER}/tx/${txHash}`}> <ExternalLink /></a> : null
@@ -36,6 +36,8 @@ type TransactionState = null | "SUBMITTED" | "CONFIRMED" | "ERROR"
 
 function DoUnlockButton({account}: {account:string | null})
 {
+  const submit = useSubmit()
+  const statusChecked = useGetStatus(true)
   const {data:lockState, mutate} = useAccountState(account)
   const {mutate:globalMutate} = useGlobalState()
   const txBuilder = useUnlockTxBuilder()
